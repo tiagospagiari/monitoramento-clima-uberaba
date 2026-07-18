@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Monitoramento de Temperatura e Umidade · Uberaba, MG</title>
+
+<!-- Chart.js (CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #f2f4f7;
+    color: #222;
+    padding: 16px;
+  }
+
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  header {
+    margin-bottom: 20px;
+  }
+
+  h1 {
+    font-size: 26px;
+    margin: 0 0 6px 0;
+    color: #1a1a1a;
+  }
+
+  .subtitulo {
+    margin: 0 0 10px 0;
+    color: #555;
+    font-size: 14px;
+  }
+
+  .creditos {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #444;
+    margin-bottom: 14px;
+  }
+
+  .creditos strong { color: #111; }
+
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 20px;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+
+  .status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #999;
+  }
+  .status-dot.online { background: #2e9e44; }
+  .status-dot.offline { background: #c0392b; }
+
+  .cards {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin: 20px 0;
+  }
+
+  .card {
+    flex: 1 1 260px;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    padding: 18px;
+  }
+
+  .card h2 {
+    font-size: 15px;
+    margin: 0 0 10px 0;
+    color: #555;
+  }
+
+  .card .valor {
+    font-size: 46px;
+    font-weight: bold;
+    line-height: 1;
+  }
+
+  .card.temperatura .valor { color: #d9591b; }
+  .card.umidade .valor { color: #1a73a8; }
+
+  .card .unidade {
+    font-size: 20px;
+    font-weight: normal;
+    color: #888;
+  }
+
+  .card .atualizado {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #888;
+  }
+
+  .grafico-box {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+
+  .grafico-box h2 {
+    font-size: 16px;
+    margin: 0 0 4px 0;
+  }
+
+  .grafico-box p {
+    margin: 0 0 12px 0;
+    font-size: 13px;
+    color: #666;
+  }
+
+  .legenda {
+    display: flex;
+    gap: 16px;
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+
+  .legenda span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .bolinha {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .bolinha.temp { background: #d9591b; }
+  .bolinha.umid { background: #1a73a8; }
+
+  #chartContainer {
+    height: 320px;
+  }
+
+  footer {
+    text-align: center;
+    font-size: 12px;
+    color: #888;
+    padding: 10px 0 20px 0;
+  }
+
+  @media (max-width: 480px) {
+    .card .valor { font-size: 38px; }
+  }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+  <header>
+    <h1>Monitoramento de Temperatura e Umidade</h1>
+    <p class="subtitulo">Estação de monitoramento ambiental · Uberaba, MG · ESP32 + DHT22</p>
+
+    <div class="creditos">
+      Trabalho desenvolvido por <strong>Isabela dos Santos Pereira</strong> · Centro Universitário Internacional <strong>UNINTER</strong>
+    </div>
+
+    <div class="status">
+      <span id="statusDot" class="status-dot"></span>
+      <span id="statusText">Conectando à estação…</span>
+    </div>
+  </header>
+
+  <section class="cards">
+    <div class="card temperatura">
+      <h2>Temperatura</h2>
+      <div class="valor"><span id="tempValue">--</span><span class="unidade">°C</span></div>
+      <div class="atualizado" id="tempUpdated">aguardando primeira leitura…</div>
+    </div>
+
+    <div class="card umidade">
+      <h2>Umidade</h2>
+      <div class="valor"><span id="humidValue">--</span><span class="unidade">%</span></div>
+      <div class="atualizado" id="humidUpdated">aguardando primeira leitura…</div>
+    </div>
+  </section>
+
+  <section class="grafico-box">
+    <h2>Histórico · Últimas 2 semanas</h2>
+    <p>14 dias de histórico + leitura de hoje atualizada em tempo real</p>
+    <div class="legenda">
+      <span><span class="bolinha temp"></span>Temperatura (°C)</span>
+      <span><span class="bolinha umid"></span>Umidade (%)</span>
+    </div>
+    <div id="chartContainer">
+      <canvas id="historicoChart"></canvas>
+    </div>
+  </section>
+
+  <footer>
+    Projeto acadêmico de monitoramento ambiental · O histórico dos 14 dias anteriores é gerado para fins de visualização; o ponto "Hoje" reflete a leitura real do sensor.
+  </footer>
+
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+  /* ==========================================================
+     CONFIGURAÇÃO DO FIREBASE
+     Apenas "databaseURL" é necessário para leitura pública do
+     Realtime Database (sem Auth/Analytics). Se o projeto passar
+     a usar outros serviços do Firebase, adicione aqui apiKey,
+     projectId, appId, etc.
+     ========================================================== */
+  const firebaseConfig = {
+    databaseURL: "https://trabalho-isabela-default-rtdb.firebaseio.com"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  /* ==========================================================
+     GERADOR DE HISTÓRICO FAKE (requisito acadêmico)
+     14 dias anteriores a hoje, com variação suave + ruído.
+     Temperatura: 22°C – 32°C | Umidade: 45% – 75%
+     ========================================================== */
+  function gerarHistoricoFake(dias = 14) {
+    const labels = [];
+    const temperaturas = [];
+    const umidades = [];
+    const hoje = new Date();
+
+    for (let i = dias; i >= 1; i--) {
+      const data = new Date(hoje);
+      data.setDate(hoje.getDate() - i);
+      labels.push(data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }));
+
+      const faseTemp = Math.sin((i / 7) * Math.PI) * 3;
+      const temp = 27 + faseTemp + (Math.random() * 4 - 2);
+      const faseUmid = Math.cos((i / 7) * Math.PI) * 8;
+      const umid = 60 + faseUmid + (Math.random() * 8 - 4);
+
+      temperaturas.push(Number(Math.min(32, Math.max(22, temp)).toFixed(1)));
+      umidades.push(Number(Math.min(75, Math.max(45, umid)).toFixed(1)));
+    }
+
+    labels.push('Hoje');
+    temperaturas.push(null); // preenchido em tempo real pelo Firebase
+    umidades.push(null);
+
+    return { labels, temperaturas, umidades };
+  }
+
+  const historico = gerarHistoricoFake(14);
+
+  /* ==========================================================
+     GRÁFICO (Chart.js) — eixo Y duplo
+     ========================================================== */
+  const ctx = document.getElementById('historicoChart').getContext('2d');
+
+  const pontoRadius = (arr) => arr.map((_, i) => (i === arr.length - 1 ? 6 : 2));
+
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: historico.labels,
+      datasets: [
+        {
+          label: 'Temperatura (°C)',
+          data: historico.temperaturas,
+          borderColor: '#d9591b',
+          backgroundColor: 'rgba(217,89,27,0.08)',
+          pointRadius: pontoRadius(historico.temperaturas),
+          borderWidth: 2,
+          tension: 0.3,
+          fill: true,
+          spanGaps: true,
+          yAxisID: 'y',
+        },
+        {
+          label: 'Umidade (%)',
+          data: historico.umidades,
+          borderColor: '#1a73a8',
+          backgroundColor: 'rgba(26,115,168,0.08)',
+          pointRadius: pontoRadius(historico.umidades),
+          borderWidth: 2,
+          tension: 0.3,
+          fill: true,
+          spanGaps: true,
+          yAxisID: 'y1',
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (item) => {
+              const unidade = item.dataset.yAxisID === 'y' ? '°C' : '%';
+              return `${item.dataset.label.split(' ')[0]}: ${item.formattedValue}${unidade}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8 },
+        },
+        y: {
+          type: 'linear',
+          position: 'left',
+          min: 15,
+          max: 38,
+          ticks: { color: '#d9591b', callback: (v) => v + '°' },
+        },
+        y1: {
+          type: 'linear',
+          position: 'right',
+          min: 30,
+          max: 95,
+          grid: { drawOnChartArea: false },
+          ticks: { color: '#1a73a8', callback: (v) => v + '%' },
+        },
+      },
+    },
+  });
+
+  /* ==========================================================
+     STATUS DE CONEXÃO (.info/connected)
+     ========================================================== */
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  let recebeuDados = false;
+
+  onValue(ref(db, '.info/connected'), (snap) => {
+    const conectado = snap.val() === true;
+    if (!conectado) {
+      statusDot.className = 'status-dot offline';
+      statusText.textContent = 'Sem conexão com a estação';
+    } else if (!recebeuDados) {
+      statusDot.className = 'status-dot';
+      statusText.textContent = 'Conectado — aguardando dados do sensor…';
+    } else {
+      statusDot.className = 'status-dot online';
+      statusText.textContent = 'Sensor Online - Dados em tempo real';
+    }
+  });
+
+  /* ==========================================================
+     LEITURA EM TEMPO REAL (/atual)
+     ========================================================== */
+  const tempValue = document.getElementById('tempValue');
+  const humidValue = document.getElementById('humidValue');
+  const tempUpdated = document.getElementById('tempUpdated');
+  const humidUpdated = document.getElementById('humidUpdated');
+
+  function formatarHorario(timestampSegundos) {
+    if (!timestampSegundos) return '—';
+    const data = new Date(timestampSegundos * 1000);
+    return `atualizado às ${data.toLocaleTimeString('pt-BR')}`;
+  }
+
+  onValue(ref(db, '/atual'), (snapshot) => {
+    const dados = snapshot.val();
+    if (!dados) return;
+
+    const temperatura = Number(dados.temperatura);
+    const umidade = Number(dados.umidade);
+
+    if (!Number.isNaN(temperatura)) tempValue.textContent = temperatura.toFixed(1);
+    if (!Number.isNaN(umidade)) humidValue.textContent = umidade.toFixed(1);
+
+    const horario = formatarHorario(dados.timestamp);
+    tempUpdated.textContent = horario;
+    humidUpdated.textContent = horario;
+
+    const ultimoIndice = chart.data.labels.length - 1;
+    chart.data.datasets[0].data[ultimoIndice] = Number.isNaN(temperatura) ? null : temperatura;
+    chart.data.datasets[1].data[ultimoIndice] = Number.isNaN(umidade) ? null : umidade;
+    chart.update('none');
+
+    recebeuDados = true;
+    statusDot.className = 'status-dot online';
+    statusText.textContent = 'Sensor Online - Dados em tempo real';
+  }, (erro) => {
+    console.error('Erro ao ler o Firebase Realtime Database:', erro);
+    statusDot.className = 'status-dot offline';
+    statusText.textContent = 'Erro ao conectar à estação';
+  });
+</script>
+</body>
+</html>
